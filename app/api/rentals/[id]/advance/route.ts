@@ -5,12 +5,12 @@ import { createPrivilegedServerClient, getAuthenticatedUser } from '@/lib/supaba
 import { RENTAL_STATE_ORDER } from '@/lib/types/marketplace';
 import { apiError, sanitizeId } from '@/lib/api-validators';
 
-function mapContract(row: Record<string, unknown>) {
+function mapContract(row: Record<string, unknown>, publicBorrowerId: string, publicOwnerId: string) {
   return {
     id: row.id,
     itemId: row.item_id,
-    borrowerId: row.borrower_id,
-    ownerId: row.owner_id,
+    borrowerId: publicBorrowerId,
+    ownerId: publicOwnerId,
     startDate: row.start_date,
     endDate: row.end_date,
     agreedDailyRate: Number(row.agreed_daily_rate),
