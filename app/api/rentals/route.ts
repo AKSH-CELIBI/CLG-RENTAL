@@ -33,13 +33,14 @@ export async function GET(req: NextRequest) {
   if (!rollNumber) return apiError('Sign in with a completed student profile to view rentals', 401);
 
   const supabase = createServerClient();
-  const { data, error } = await supabase
-    .from('contracts')
-    .select('*')
-    .or(`borrower_id.eq.${rollNumber},owner_id.eq.${rollNumber}`)
-    .order('start_date', { ascending: false });
-  if (error) return apiError('Failed to fetch contracts', 500);
-  return NextResponse.json(((data || []) as Record<string, unknown>[]).map(mapContract));
+  const [borrower, owner] = await Promise.all([
+    supabase.from('contracts').select('*').eq('borrower_id', rollNumber).order('start_date', { ascending: false }),
+    supabase.from('contracts').select('*').eq('owner_id', rollNumber).order('start_date', { ascending: false }),
+  ]);
+  if (borrower.error || owner.error) return apiError('Failed to fetch contracts', 500);
+  const byId = new Map<string, Record<string, unknown>>();
+  for (const row of [...(borrower.data || []), ...(owner.data || [])]) byId.set(String(row.id), row as Record<string, unknown>);
+  return NextResponse.json([...byId.values()].map(mapContract));
 }
 
 export async function POST(req: NextRequest) {
@@ -67,11 +68,11 @@ export async function POST(req: NextRequest) {
   const supabase = createPrivilegedServerClient();
   const { data: itemData, error: itemError } = await supabase
     .from('items')
-    .select('id, current_state')
+    .select('id, owner_id, current_state')
     .eq('id', itemId)
     .maybeSingle();
   if (itemError) return apiError('Failed to fetch item', 500);
-  if (!itemData) return apiError('Item not found', 404);
+  if (!itemData) return apiError('Item not found', 404);\n  if (itemData.owner_id === borrowerId) return apiError('You cannot rent your own item', 409);
   if (itemData.current_state !== 'AVAILABLE' && itemData.current_state !== 'AVAILABLE_AGAIN') {
     return apiError('Item is not open for new requests', 409);
   }
