@@ -14,10 +14,15 @@ WHERE id IN ('u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11','u12','u13
     'sahil.khanna@thapar.edu','riya.bhat@thapar.edu','dhruv.kapoor@thapar.edu','tanvi.rao@thapar.edu','yash.aggarwal@thapar.edu'
   );
 
+-- Add timestamps for stable newest-first inventory pagination and index high traffic reads.
+ALTER TABLE public.items ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+
 -- Keep high traffic lookups index-backed. These indexes are safe to apply repeatedly.
 CREATE INDEX IF NOT EXISTS requests_created_at_id_idx ON public.requests (created_at DESC, id);
 CREATE INDEX IF NOT EXISTS requests_category_created_at_idx ON public.requests (category, created_at DESC);
 CREATE INDEX IF NOT EXISTS items_category_state_idx ON public.items (category, current_state);
+CREATE INDEX IF NOT EXISTS items_created_at_id_idx ON public.items (created_at DESC, id);
+CREATE INDEX IF NOT EXISTS items_category_created_at_idx ON public.items (category, created_at DESC);
 CREATE INDEX IF NOT EXISTS items_owner_id_idx ON public.items (owner_id);
 CREATE INDEX IF NOT EXISTS contracts_borrower_start_date_idx ON public.contracts (borrower_id, start_date DESC);
 CREATE INDEX IF NOT EXISTS contracts_owner_start_date_idx ON public.contracts (owner_id, start_date DESC);
