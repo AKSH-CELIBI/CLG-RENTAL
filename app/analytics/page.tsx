@@ -25,7 +25,7 @@ export default function AnalyticsPage() {
       }
     }
     refreshAnalytics(true);
-    const timer = window.setInterval(() => refreshAnalytics(false), 10000);
+    const timer = window.setInterval(() => refreshAnalytics(false), 30000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
