@@ -51,7 +51,7 @@ export default function RequestsPage() {
       }
     }
     refreshMarketplace(true);
-    const timer = window.setInterval(() => refreshMarketplace(false), 10000);
+    const timer = window.setInterval(() => refreshMarketplace(false), 30000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
 
