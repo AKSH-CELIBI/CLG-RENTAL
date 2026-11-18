@@ -6,7 +6,7 @@ import { apiError, sanitizeId } from '@/lib/api-validators';
 
 function mapPublicUser(row: Record<string, unknown>) {
   return {
-    id: row.id,
+    id: row.public_id,
     name: row.name,
     email: '',
     collegeId: '',
@@ -23,8 +23,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   if (!safeId) return apiError('Invalid user id', 400);
   const { data, error } = await supabase
     .from('users')
-    .select('id, name, department, academic_year, is_verified, trust_score')
-    .eq('id', safeId)
+    .select('public_id, name, department, academic_year, is_verified, trust_score')
+    .eq('public_id', safeId)
     .maybeSingle();
   if (error) return apiError('Failed to fetch user', 500);
   if (!data) return apiError('User not found', 404);
