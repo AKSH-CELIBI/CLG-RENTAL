@@ -129,13 +129,16 @@ export default function RequestsPage() {
           <h1 className="text-xl font-semibold text-[color:var(--text-main)]">Marketplace requests</h1>
           <p className="text-sm text-slate-500">Broadcast what you need — verified peers on campus respond directly.</p>
         </div>
-        <button
+        <div className="flex shrink-0 items-center gap-2">
+          <button onClick={handleListClick} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">List an item</button>
+          <button
           onClick={handlePostClick}
           className="flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white"
           style={{ backgroundColor: 'var(--brand-campus)' }}
         >
           <Plus className="h-4 w-4" /> Post request
-        </button>
+          </button>
+        </div>
       </div>
 
       {showComposer && <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/30 p-4 backdrop-blur-sm"><div className="w-full max-w-2xl animate-[dialog-in_180ms_ease-out]"><RequestComposer onSubmit={handleSubmit} onClose={() => { setShowComposer(false); setRequestKey(null); }} /></div></div>}
