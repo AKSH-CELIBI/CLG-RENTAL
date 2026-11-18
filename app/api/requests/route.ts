@@ -21,9 +21,15 @@ function mapRequest(row: Record<string, unknown>) {
 
 export async function GET() {
   const supabase = createServerClient();
-  const { data, error } = await supabase.from('requests').select('*').order('created_at', { ascending: false });
+  const { data, error } = await supabase
+    .from('requests')
+    .select('id, requester_id, title, category, description, duration_days, max_budget_per_day, urgency, created_at, offers_count')
+    .order('created_at', { ascending: false })
+    .limit(100);
   if (error) return apiError('Failed to fetch requests', 500);
-  return NextResponse.json((data as Record<string, unknown>[]).map(mapRequest));
+  return NextResponse.json((data as Record<string, unknown>[]).map(mapRequest), {
+    headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' },
+  });
 }
 
 export async function POST(req: NextRequest) {
