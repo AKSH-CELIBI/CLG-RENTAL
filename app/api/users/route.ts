@@ -8,7 +8,7 @@ import { apiError } from '@/lib/api-validators';
 // email addresses or campus ID values from this endpoint.
 function mapPublicUser(row: Record<string, unknown>) {
   return {
-    id: row.id,
+    id: row.public_id,
     name: row.name,
     email: '',
     collegeId: '',
@@ -23,7 +23,7 @@ export async function GET() {
   const supabase = createPrivilegedServerClient();
   const { data, error } = await supabase
     .from('users')
-    .select('id, name, department, academic_year, is_verified, trust_score')
+    .select('public_id, name, department, academic_year, is_verified, trust_score')
     .order('name')
     ;
   if (error) return apiError('Failed to fetch users', 500);
