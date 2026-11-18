@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     query = query.eq('category', category);
   }
 
-  const { data, error } = await query.order('created_at', { ascending: false }).limit(100);
+  const { data, error } = await query.order('created_at', { ascending: false });
   if (error) return apiError('Failed to fetch items', 500);
   return NextResponse.json((data as Record<string, unknown>[]).map(mapItem), {
     headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' },
