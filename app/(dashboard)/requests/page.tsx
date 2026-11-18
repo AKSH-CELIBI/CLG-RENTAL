@@ -31,7 +31,7 @@ export default function RequestsPage() {
   const [selected, setSelected] = useState<MarketplaceRequest | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [requestKey, setRequestKey] = useState<string | null>(null);
-  const { session, profile } = useAuth();
+  const { session, profile, loading: authLoading } = useAuth();
 
   useEffect(() => {
     let active = true;
@@ -65,6 +65,11 @@ export default function RequestsPage() {
     [requests, categoryFilter, query],
   );
 
+  const filteredItems = useMemo(
+    () => items.filter((item) => (categoryFilter === 'All' || item.category === categoryFilter) && (item.title + ' ' + item.category).toLowerCase().includes(query.toLowerCase())),
+    [items, categoryFilter, query],
+  );
+
   const matchesForSelected = useMemo(
     () => (selected ? items.filter((i) => i.category === selected.category) : []),
     [selected, items],
@@ -76,7 +81,17 @@ export default function RequestsPage() {
     const params = new URLSearchParams(window.location.search);
     const initialQuery = params.get('q');
     if (initialQuery) setQuery(initialQuery);
-  }, []);
+    const intent = params.get('intent');
+    if (!intent || authLoading) return;
+    if (intent === 'account') setAuthOpen(true);
+    else if (!session || !profile) setAuthOpen(true);
+    else if (intent === 'list') setShowItemComposer(true);
+    else if (intent === 'request') {
+      setRequestKey(crypto.randomUUID());
+      setShowComposer(true);
+    }
+    window.history.replaceState(null, '', window.location.pathname + (initialQuery ? `?q=${encodeURIComponent(initialQuery)}` : ''));
+  }, [authLoading, session, profile]);
 
   function handlePostClick() {
     if (!session || !profile) {
@@ -125,8 +140,8 @@ export default function RequestsPage() {
     <AppShell>
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-[color:var(--text-main)]">Marketplace requests</h1>
-          <p className="text-sm text-slate-500">Broadcast what you need — verified peers on campus respond directly.</p>
+          <h1 className="text-xl font-semibold text-[color:var(--text-main)]">Marketplace</h1>
+          <p className="text-sm text-slate-500">Find campus items, list something to rent, or broadcast what you need.</p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <button onClick={handleListClick} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">List an item</button>
@@ -168,6 +183,7 @@ export default function RequestsPage() {
               onSelect={() => setSelected(r)}
             />
           ))}
+          {filteredItems.length > 0 && <section className="space-y-2 pt-3"><h2 className="text-sm font-semibold text-[color:var(--text-main)]">Items available to rent</h2>{filteredItems.map((item) => <article key={item.id} className="rounded-xl border border-slate-200 bg-white p-3"><div className="flex items-start justify-between gap-3"><div><h3 className="font-medium text-slate-900">{item.title}</h3><p className="mt-1 text-xs text-slate-500">{item.category} · {item.stateLabel}</p></div><span className="shrink-0 text-sm font-semibold text-slate-800">₹{item.dailyRate}/day</span></div></article>)}</section>}
         </div>
 
         <MatchesPanel selected={selected} matches={matchesForSelected} ownerFor={(item) => userFor(item.ownerId)} />
