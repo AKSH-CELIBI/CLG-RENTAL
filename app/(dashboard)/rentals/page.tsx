@@ -34,7 +34,7 @@ export default function RentalsPage() {
       if (initial) setLoading(true);
       try {
         const [c, i, u] = await Promise.all([
-          rentalService.listContractsForUser(profile.rollNumber),
+          rentalService.listContractsForUser(profile.publicId),
           marketplaceService.listItems(),
           userService.list(),
         ]);
@@ -52,10 +52,10 @@ export default function RentalsPage() {
     refreshRentals(true);
     const timer = window.setInterval(() => refreshRentals(false), 30000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [authLoading, session, profile?.rollNumber]);
+  }, [authLoading, session, profile?.rollNumber, profile?.publicId]);
 
-  const borrowed = useMemo(() => contracts.filter((c) => c.borrowerId === profile?.rollNumber), [contracts, profile?.rollNumber]);
-  const hosted = useMemo(() => contracts.filter((c) => c.ownerId === profile?.rollNumber), [contracts, profile?.rollNumber]);
+  const borrowed = useMemo(() => contracts.filter((c) => c.borrowerId === profile?.publicId), [contracts, profile?.publicId]);
+  const hosted = useMemo(() => contracts.filter((c) => c.ownerId === profile?.publicId), [contracts, profile?.rollNumber]);
   const visible = tab === 'borrowed' ? borrowed : hosted;
 
   const itemFor = (id: string) => items.find((i) => i.id === id);
