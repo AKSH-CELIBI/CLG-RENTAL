@@ -63,7 +63,8 @@ export function Chippu() {
     setQuestion('');
     setBusy(true);
     const history = contextMessages;
-    setMessages((current) => [...current, { role: 'user', text: trimmed }].slice(-MAX_CONTEXT_MESSAGES));
+    const userMessage: Message = { role: 'user', text: trimmed };
+    setMessages((current) => [...current, userMessage].slice(-MAX_CONTEXT_MESSAGES));
 
     try {
       const navigation = navigationReply(trimmed);
