@@ -32,7 +32,7 @@ function toRentalItem(data: Record<string, unknown>): RentalItem {
   );
 }
 
-type NewRequestInput = {
+type NewItemInput = {\n  title: string;\n  category: Category;\n  dailyRate: number;\n  securityDeposit: number;\n  replacementCost: number;\n  isRentToOwnAvailable: boolean;\n};\n\ntype NewRequestInput = {
   idempotencyKey: string;
   title: string;
   category: Category;
@@ -67,7 +67,7 @@ export class MarketplaceService {
     return (data as Record<string, unknown>[]).map(toRentalItem);
   }
 
-  async findMatches(category: Category) {
+  async postItem(input: NewItemInput) {\n    const res = await fetch('/api/items', {\n      method: 'POST',\n      headers: { 'Content-Type': 'application/json', ...(await getAuthHeaders()) },\n      body: JSON.stringify(input),\n    });\n    if (!res.ok) throw new Error('Failed to list item');\n    return toRentalItem(await res.json());\n  }\n\n  async findMatches(category: Category) {
     const res = await fetch(`/api/items?category=${encodeURIComponent(category)}`);
     if (!res.ok) throw new Error('Failed to fetch matching items');
     const data = await res.json();
