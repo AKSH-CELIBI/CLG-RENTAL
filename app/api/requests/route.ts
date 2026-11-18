@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createPrivilegedServerClient, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { createPrivilegedServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { apiError, isString, isCategory, isUrgency, isNumber } from '@/lib/api-validators';
 
 function mapRequest(row: Record<string, unknown>, publicRequesterId?: string) {
