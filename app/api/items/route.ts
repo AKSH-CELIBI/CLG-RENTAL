@@ -20,7 +20,7 @@ function mapItem(row: Record<string, unknown>) {
 
 export async function GET(req: NextRequest) {
   const supabase = createServerClient();
-  let query = supabase.from('items').select('id, owner_id, title, category, daily_rate, security_deposit, replacement_cost, is_rent_to_own_available, current_state');
+  let query = supabase.from('items').select('id, owner_id, title, category, daily_rate, security_deposit, replacement_cost, is_rent_to_own_available, current_state, created_at');
 
   const category = req.nextUrl.searchParams.get('category');
   if (category) {
@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     query = query.eq('category', category);
   }
 
-  const { data, error } = await query.order('title').limit(100);
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(100);
   if (error) return apiError('Failed to fetch items', 500);
   return NextResponse.json((data as Record<string, unknown>[]).map(mapItem), {
     headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' },
