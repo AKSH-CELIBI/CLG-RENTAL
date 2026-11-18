@@ -27,5 +27,7 @@ export async function GET() {
     .order('name')
     .limit(100);
   if (error) return apiError('Failed to fetch users', 500);
-  return NextResponse.json((data as Record<string, unknown>[]).map(mapPublicUser));
+  return NextResponse.json((data as Record<string, unknown>[]).map(mapPublicUser), {
+    headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
+  });
 }
