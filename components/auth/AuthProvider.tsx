@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 
 type StudentProfile = {
+  publicId: string;
   rollNumber: string;
   collegeId: string;
   phoneNumber: string;
