@@ -20,7 +20,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
-  saveProfile: (profile: Omit<StudentProfile, 'email'>) => Promise<void>;
+  saveProfile: (profile: Omit<StudentProfile, 'email' | 'publicId'>) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -34,6 +34,7 @@ async function loadProfile(userId: string): Promise<StudentProfile | null> {
   if (error) throw error;
   if (!data) return null;
   return {
+    publicId: userId,
     rollNumber: data.roll_number,
     collegeId: data.college_id,
     phoneNumber: data.phone_number,
@@ -122,7 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           p_full_name: nextProfile.fullName,
         });
         if (error || !data) throw error ?? new Error('Could not save profile');
-        setProfile({ ...nextProfile, email: session?.user.email ?? '' });
+        setProfile({ ...nextProfile, publicId: session?.user.id ?? '', email: session?.user.email ?? '' });
       },
     }),
     [loading, profile, session],
