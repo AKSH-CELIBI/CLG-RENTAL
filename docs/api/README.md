@@ -217,3 +217,12 @@ Compute a platform-wide snapshot. Fetches users, items, requests, and contracts 
 | 409 | Conflict | Item not open, contract at final stage, idempotency key collision |
 | 422 | Unprocessable | Authenticated but no student profile |
 | 500 | Server Error | Database error or unexpected failure |
+
+
+## Current security and read behavior
+
+The API requires a verified Supabase session and a completed student profile to create an item, create a request, create a rental, view a student's rentals, or advance a rental. For rental creation, the server derives the borrower from the session; a client-supplied borrower ID is ignored. The current student must be the owner or borrower whose role is next in the lifecycle before a stage can advance.
+
+POST /api/items accepts title, category, dailyRate, securityDeposit, replacementCost, and optional isRentToOwnAvailable. It creates an AVAILABLE item owned by the authenticated student's profile. Marketplace and rental API responses use opaque public UUIDs; roll numbers, email addresses, college IDs, phone numbers, and hostel names are not returned by public endpoints. Public database roles cannot read users, items, requests, or contracts directly; API handlers use the server-only service role and return only required fields.
+
+The marketplace read APIs use shared cache headers and stable indexes. Analytics are aggregated inside Postgres by get_marketplace_analytics(). Marketplace responses retain the full result set, subject to the Supabase project's configured API row limit.
