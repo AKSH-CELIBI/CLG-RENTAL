@@ -29,12 +29,13 @@ export default function RentalsPage() {
       setLoading(false);
       return;
     }
+    const profileId = profile.publicId;
     let active = true;
     async function refreshRentals(initial: boolean) {
       if (initial) setLoading(true);
       try {
         const [c, i, u] = await Promise.all([
-          rentalService.listContractsForUser(profile.publicId),
+          rentalService.listContractsForUser(profileId),
           marketplaceService.listItems(),
           userService.list(),
         ]);
