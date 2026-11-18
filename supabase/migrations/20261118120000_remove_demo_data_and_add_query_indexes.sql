@@ -18,6 +18,7 @@ WHERE id IN ('u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11','u12','u13
 ALTER TABLE public.items ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
 
 -- Keep high traffic lookups index-backed. These indexes are safe to apply repeatedly.
+CREATE INDEX IF NOT EXISTS users_public_name_id_idx ON public.users (name, id);
 CREATE INDEX IF NOT EXISTS requests_created_at_id_idx ON public.requests (created_at DESC, id);
 CREATE INDEX IF NOT EXISTS requests_category_created_at_idx ON public.requests (category, created_at DESC);
 CREATE INDEX IF NOT EXISTS items_category_state_idx ON public.items (category, current_state);
