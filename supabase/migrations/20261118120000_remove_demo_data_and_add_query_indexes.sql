@@ -63,7 +63,7 @@ $function$;
 
 DROP TRIGGER IF EXISTS users_sync_public_id ON public.users;
 CREATE TRIGGER users_sync_public_id
-BEFORE INSERT OR UPDATE OF id, public_id ON public.users
+BEFORE INSERT OR UPDATE ON public.users
 FOR EACH ROW EXECUTE FUNCTION public.sync_users_public_id();
 
 DROP POLICY IF EXISTS "anon_select_items" ON public.items;
