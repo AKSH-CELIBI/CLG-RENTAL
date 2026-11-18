@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { Bot, MessageCircle, Send, X } from 'lucide-react';
 
 type Result = { title: string; detail: string; href: string };
@@ -117,9 +116,9 @@ export function Chippu() {
         <p className="rounded-lg bg-slate-100 p-2 text-slate-700">How may I help you? Ask me to find an item, post what you need, list an item, or open a part of the site.</p>
         {contextMessages.map((message, index) => <div key={`${message.role}-${index}`} className={message.role === 'user' ? 'ml-6 rounded-lg bg-blue-50 p-2 text-blue-900' : 'mr-3 rounded-lg bg-teal-50 p-2 text-teal-950'}>
           <p>{message.text}</p>
-          {message.results?.map((result) => <Link key={result.href + result.title} href={result.href} onClick={() => setOpen(false)} className="mt-2 block rounded-md border border-teal-200 bg-white p-2 hover:border-teal-500">
+          {message.results?.map((result) => <a key={result.href + result.title} href={result.href} onClick={() => setOpen(false)} className="mt-2 block rounded-md border border-teal-200 bg-white p-2 hover:border-teal-500">
             <span className="block font-semibold">{result.title}</span><span className="mt-0.5 block text-xs text-slate-500">{result.detail}</span>
-          </Link>)}
+          </a>)}
         </div>)}
         {busy && <p className="text-xs text-slate-500">Checking the marketplace…</p>}
       </div>
