@@ -60,5 +60,19 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
     p_contract_id: contractId,
   });
   if (advanceError || !updated) return apiError('Contract could not be advanced', 409);
-  return NextResponse.json(mapContract(updated as Record<string, unknown>));
+
+  const updatedContract = updated as Record<string, unknown>;
+  const participantIds = [...new Set([String(updatedContract.borrower_id), String(updatedContract.owner_id)])];
+  const { data: participants, error: participantError } = await supabase
+    .from('users')
+    .select('id, public_id')
+    .in('id', participantIds);
+  if (participantError) return apiError('Contract advanced, but participant details could not be loaded', 500);
+
+  const publicIds = new Map((participants || []).map((participant) => [String(participant.id), String(participant.public_id)]));
+  const publicBorrowerId = publicIds.get(String(updatedContract.borrower_id));
+  const publicOwnerId = publicIds.get(String(updatedContract.owner_id));
+  if (!publicBorrowerId || !publicOwnerId) return apiError('Contract advanced, but participant profiles could not be resolved', 500);
+
+  return NextResponse.json(mapContract(updatedContract, publicBorrowerId, publicOwnerId));
 }
