@@ -30,7 +30,9 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await query.order('title').limit(100);
   if (error) return apiError('Failed to fetch items', 500);
-  return NextResponse.json((data as Record<string, unknown>[]).map(mapItem));
+  return NextResponse.json((data as Record<string, unknown>[]).map(mapItem), {
+    headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' },
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -47,7 +49,8 @@ export async function POST(req: NextRequest) {
   if (!isString(body.title) || body.title.trim().length > 200) return apiError('title is required (max 200 characters)', 400);
   if (!isCategory(body.category)) return apiError('Invalid category', 400);
   for (const field of ['dailyRate', 'securityDeposit', 'replacementCost'] as const) {
-    if (!isNumber(body[field]) || body[field] < 0) return apiError(`${field} must be a non-negative number`, 400);
+    const value = body[field];
+    if (!isNumber(value) || value < 0) return apiError(`${field} must be a non-negative number`, 400);
   }
   if (body.isRentToOwnAvailable !== undefined && typeof body.isRentToOwnAvailable !== 'boolean') {
     return apiError('isRentToOwnAvailable must be a boolean', 400);
