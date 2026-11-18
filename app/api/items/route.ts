@@ -1,13 +1,13 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createPrivilegedServerClient, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
+import { createPrivilegedServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { apiError, isCategory, isNumber, isString } from '@/lib/api-validators';
 
-function mapItem(row: Record<string, unknown>) {
+function mapItem(row: Record<string, unknown>, publicOwnerId?: string) {
   return {
     id: row.id,
-    ownerId: row.owner_id,
+    ownerId: publicOwnerId ?? '',
     title: row.title,
     category: row.category,
     dailyRate: Number(row.daily_rate),
@@ -19,7 +19,7 @@ function mapItem(row: Record<string, unknown>) {
 }
 
 export async function GET(req: NextRequest) {
-  const supabase = createServerClient();
+  const supabase = createPrivilegedServerClient();
   let query = supabase.from('items').select('id, owner_id, title, category, daily_rate, security_deposit, replacement_cost, is_rent_to_own_available, current_state, created_at');
 
   const category = req.nextUrl.searchParams.get('category');
@@ -30,7 +30,12 @@ export async function GET(req: NextRequest) {
 
   const { data, error } = await query.order('created_at', { ascending: false });
   if (error) return apiError('Failed to fetch items', 500);
-  return NextResponse.json((data as Record<string, unknown>[]).map(mapItem), {
+  const rows = (data || []) as Record<string, unknown>[];
+  const ownerIds = [...new Set(rows.map((row) => String(row.owner_id)))];
+  const { data: owners, error: ownerError } = await supabase.from('users').select('id, public_id').in('id', ownerIds);
+  if (ownerError) return apiError('Failed to resolve item owners', 500);
+  const publicIds = new Map((owners || []).map((owner) => [String(owner.id), String(owner.public_id)]));
+  return NextResponse.json(rows.map((row) => mapItem(row, publicIds.get(String(row.owner_id)))), {
     headers: { 'Cache-Control': 'public, s-maxage=15, stale-while-revalidate=60' },
   });
 }
@@ -81,5 +86,5 @@ export async function POST(req: NextRequest) {
     .select('id, owner_id, title, category, daily_rate, security_deposit, replacement_cost, is_rent_to_own_available, current_state')
     .single();
   if (error || !data) return apiError('Could not list item', 500);
-  return NextResponse.json(mapItem(data as Record<string, unknown>), { status: 201 });
+  return NextResponse.json(mapItem(data as Record<string, unknown>, user.id), { status: 201 });
 }
