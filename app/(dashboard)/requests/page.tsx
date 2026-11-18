@@ -105,7 +105,6 @@ export default function RequestsPage() {
       setShowItemComposer(false);
     } catch {
       setSubmitError('We could not list that item. Please check your details and try again.');
-      throw new Error('Could not list item');
     }
   }
 
