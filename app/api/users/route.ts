@@ -25,7 +25,7 @@ export async function GET() {
     .from('users')
     .select('id, name, department, academic_year, is_verified, trust_score')
     .order('name')
-    .limit(100);
+    ;
   if (error) return apiError('Failed to fetch users', 500);
   return NextResponse.json((data as Record<string, unknown>[]).map(mapPublicUser), {
     headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
