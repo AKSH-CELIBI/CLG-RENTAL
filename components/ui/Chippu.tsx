@@ -43,7 +43,7 @@ export function Chippu() {
       const saved = sessionStorage.getItem(STORAGE_KEY);
       if (saved) setMessages(JSON.parse(saved).slice(-MAX_CONTEXT_MESSAGES));
     } catch {
-      sessionStorage.removeItem(STORAGE_KEY);
+      // Ignore malformed or unavailable session storage.
     }
   }, []);
 
