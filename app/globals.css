@@ -1,0 +1,64 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --brand-campus: #1e3a8a;
+  --brand-accent: #0d9488;
+  --state-pending: #d97706;
+  --state-approved: #2563eb;
+  --state-active: #7c3aed;
+  --state-returned: #0d9488;
+  --state-available: #16a34a;
+  --bg-surface: #f8fafc;
+  --text-main: #0f172a;
+  --shadow-card: 0 4px 6px -1px rgba(15, 23, 42, 0.08);
+}
+
+.dark {
+  --brand-campus: #60a5fa;
+  --brand-accent: #2dd4bf;
+  --state-pending: #f59e0b;
+  --state-approved: #60a5fa;
+  --state-active: #c4b5fd;
+  --state-returned: #2dd4bf;
+  --state-available: #4ade80;
+  --bg-surface: #0f172a;
+  --text-main: #f1f5f9;
+  --shadow-card: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+body {
+  font-family: Inter, sans-serif;
+  color: var(--text-main);
+  background-color: var(--bg-surface);
+  transition: background-color 0.4s ease, color 0.4s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+.bg-white, .bg-slate-50, .bg-slate-100, .bg-slate-200,
+.border-slate-200, .border-slate-300 {
+  transition: background-color 0.4s ease, border-color 0.4s ease, color 0.4s ease;
+}
+
+/* Dark mode overrides for Tailwind utility classes */
+.dark .bg-white { background-color: #1e293b; }
+.dark .bg-slate-50 { background-color: #1e293b; }
+.dark .bg-slate-100 { background-color: #334155; }
+.dark .bg-slate-200 { background-color: #475569; }
+.dark .border-slate-200 { border-color: #334155; }
+.dark .border-slate-300 { border-color: #475569; }
+.dark .text-slate-500 { color: #94a3b8; }
+.dark .text-slate-600 { color: #94a3b8; }
+.dark .text-slate-400 { color: #64748b; }
+.dark .text-slate-300 { color: #64748b; }
+.dark .hover\:bg-slate-100:hover { background-color: #334155; }
+.dark .bg-slate-50\/50 { background-color: rgba(30,41,59,0.5); }

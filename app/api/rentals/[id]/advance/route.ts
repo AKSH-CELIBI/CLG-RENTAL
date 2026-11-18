@@ -1,0 +1,51 @@
+export const dynamic = 'force-dynamic';
+
+import { NextRequest, NextResponse } from 'next/server';
+import { createPrivilegedServerClient } from '@/lib/supabase-server';
+import { RENTAL_STATE_ORDER } from '@/lib/types/marketplace';
+import { apiError, sanitizeId } from '@/lib/api-validators';
+
+function mapContract(row: Record<string, unknown>) {
+  return {
+    id: row.id,
+    itemId: row.item_id,
+    borrowerId: row.borrower_id,
+    ownerId: row.owner_id,
+    startDate: row.start_date,
+    endDate: row.end_date,
+    agreedDailyRate: Number(row.agreed_daily_rate),
+    depositAmount: Number(row.deposit_amount),
+    state: row.state,
+    eSignatureHash: row.e_signature_hash || '',
+  };
+}
+
+export async function POST(_req: NextRequest, { params }: { params: { id: string } }) {
+  const supabase = createPrivilegedServerClient();
+  const contractId = sanitizeId(params.id);
+
+  const { data: contractData, error: contractError } = await supabase
+    .from('contracts')
+    .select('*')
+    .eq('id', contractId)
+    .maybeSingle();
+  if (contractError) return apiError('Failed to fetch contract', 500);
+  if (!contractData) return apiError('Contract not found', 404);
+
+  const contract = contractData as Record<string, unknown>;
+  const currentState = contract.state as string;
+  const currentIndex = RENTAL_STATE_ORDER.indexOf(currentState as (typeof RENTAL_STATE_ORDER)[number]);
+
+  if (currentIndex === -1) return apiError('Contract has an invalid state', 500);
+
+  if (currentIndex === RENTAL_STATE_ORDER.length - 1) {
+    return apiError('Contract is already at its final stage', 409);
+  }
+
+  const { data: updated, error: advanceError } = await supabase.rpc('advance_rental_contract', {
+    p_contract_id: contractId,
+  });
+  if (advanceError || !updated) return apiError('Contract could not be advanced', 409);
+
+  return NextResponse.json(mapContract(updated as Record<string, unknown>));
+}
