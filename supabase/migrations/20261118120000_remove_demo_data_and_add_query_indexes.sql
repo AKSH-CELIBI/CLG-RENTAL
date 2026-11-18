@@ -28,6 +28,50 @@ CREATE INDEX IF NOT EXISTS items_owner_id_idx ON public.items (owner_id);
 CREATE INDEX IF NOT EXISTS contracts_borrower_start_date_idx ON public.contracts (borrower_id, start_date DESC);
 CREATE INDEX IF NOT EXISTS contracts_owner_start_date_idx ON public.contracts (owner_id, start_date DESC);
 
+-- Use opaque public UUIDs in API responses; keep roll numbers as internal foreign keys.
+ALTER TABLE public.users ADD COLUMN IF NOT EXISTS public_id uuid DEFAULT gen_random_uuid();
+UPDATE public.users u
+SET public_id = COALESCE(
+  (SELECT sp.user_id FROM public.student_profiles sp WHERE sp.roll_number = u.id),
+  gen_random_uuid()
+)
+WHERE u.public_id IS NULL;
+ALTER TABLE public.users ALTER COLUMN public_id SET DEFAULT gen_random_uuid();
+ALTER TABLE public.users ALTER COLUMN public_id SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS users_public_id_uidx ON public.users (public_id);
+
+CREATE OR REPLACE FUNCTION public.sync_users_public_id()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+DECLARE
+  linked_user uuid;
+BEGIN
+  SELECT user_id INTO linked_user
+  FROM public.student_profiles
+  WHERE roll_number = NEW.id;
+  IF linked_user IS NOT NULL THEN
+    NEW.public_id := linked_user;
+  ELSIF NEW.public_id IS NULL THEN
+    NEW.public_id := gen_random_uuid();
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS users_sync_public_id ON public.users;
+CREATE TRIGGER users_sync_public_id
+BEFORE INSERT OR UPDATE OF id, public_id ON public.users
+FOR EACH ROW EXECUTE FUNCTION public.sync_users_public_id();
+
+DROP POLICY IF EXISTS "anon_select_items" ON public.items;
+DROP POLICY IF EXISTS "anon_select_requests" ON public.requests;
+DROP POLICY IF EXISTS "anon_select_contracts" ON public.contracts;
+REVOKE SELECT ON TABLE public.items, public.requests, public.contracts FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.items, public.requests, public.contracts TO service_role;
+
 -- Student contact and identity data belongs in the private student_profiles table.
 -- Application server endpoints expose only the minimal public profile fields needed by the UI.
 DROP POLICY IF EXISTS "anon_select_users" ON public.users;
