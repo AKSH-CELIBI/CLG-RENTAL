@@ -72,7 +72,8 @@ export async function POST(req: NextRequest) {
     .eq('id', itemId)
     .maybeSingle();
   if (itemError) return apiError('Failed to fetch item', 500);
-  if (!itemData) return apiError('Item not found', 404);\n  if (itemData.owner_id === borrowerId) return apiError('You cannot rent your own item', 409);
+  if (!itemData) return apiError('Item not found', 404);
+  if (itemData.owner_id === borrowerId) return apiError('You cannot rent your own item', 409);
   if (itemData.current_state !== 'AVAILABLE' && itemData.current_state !== 'AVAILABLE_AGAIN') {
     return apiError('Item is not open for new requests', 409);
   }
