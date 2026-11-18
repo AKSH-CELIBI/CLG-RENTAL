@@ -1,0 +1,31 @@
+-- Remove seeded demo records from existing installations and keep production data
+-- free of fixture data. IDs listed here are the fixed IDs from the seed migrations.
+BEGIN;
+
+DELETE FROM public.contracts WHERE id IN ('c1','c2','c3','c4','c5','c6','c7','c8','c9','c10');
+DELETE FROM public.requests WHERE id IN ('r1','r2','r3','r4','r5','r6','r7','r8','r9','r10','r11','r12','r13','r14','r15','r16','r17','r18','r19','r20');
+DELETE FROM public.items WHERE id IN ('i1','i2','i3','i4','i5','i6','i7','i8','i9','i10','i11','i12','i13','i14','i15','i16','i17','i18','i19','i20','i21','i22','i23','i24','i25');
+DELETE FROM public.users
+WHERE id IN ('u1','u2','u3','u4','u5','u6','u7','u8','u9','u10','u11','u12','u13','u14','u15','u16','u17','u18','u19','u20')
+  AND email IN (
+    'aksh.mehta@thapar.edu','priya.nair@thapar.edu','rohan.sethi@thapar.edu','simran.kaur@thapar.edu','devraj.malhotra@thapar.edu',
+    'arjun.reddy@thapar.edu','sneha.patel@thapar.edu','karan.singh@thapar.edu','ananya.gupta@thapar.edu','vikram.jain@thapar.edu',
+    'ishita.sharma@thapar.edu','aditya.verma@thapar.edu','pooja.desai@thapar.edu','rahul.nair@thapar.edu','megha.iyer@thapar.edu',
+    'sahil.khanna@thapar.edu','riya.bhat@thapar.edu','dhruv.kapoor@thapar.edu','tanvi.rao@thapar.edu','yash.aggarwal@thapar.edu'
+  );
+
+-- Keep high traffic lookups index-backed. These indexes are safe to apply repeatedly.
+CREATE INDEX IF NOT EXISTS requests_created_at_id_idx ON public.requests (created_at DESC, id);
+CREATE INDEX IF NOT EXISTS requests_category_created_at_idx ON public.requests (category, created_at DESC);
+CREATE INDEX IF NOT EXISTS items_category_state_idx ON public.items (category, current_state);
+CREATE INDEX IF NOT EXISTS items_owner_id_idx ON public.items (owner_id);
+CREATE INDEX IF NOT EXISTS contracts_borrower_start_date_idx ON public.contracts (borrower_id, start_date DESC);
+CREATE INDEX IF NOT EXISTS contracts_owner_start_date_idx ON public.contracts (owner_id, start_date DESC);
+
+-- Student contact and identity data belongs in the private student_profiles table.
+-- Application server endpoints expose only the minimal public profile fields needed by the UI.
+DROP POLICY IF EXISTS "anon_select_users" ON public.users;
+REVOKE SELECT ON TABLE public.users FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users TO service_role;
+
+COMMIT;
