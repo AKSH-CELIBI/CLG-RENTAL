@@ -5,7 +5,8 @@ import { Plus } from 'lucide-react';
 import { AppShell } from '@/components/layout/nav';
 import { CategoryFilterList } from '@/components/requests/CategoryFilterList';
 import { RequestCard } from '@/components/requests/RequestCard';
-import { RequestComposer, RequestDraft } from '@/components/requests/RequestComposer';\nimport { ItemComposer, ItemDraft } from '@/components/requests/ItemComposer';
+import { RequestComposer, RequestDraft } from '@/components/requests/RequestComposer';
+import { ItemComposer, ItemDraft } from '@/components/requests/ItemComposer';
 import { MatchesPanel } from '@/components/requests/MatchesPanel';
 import { marketplaceService } from '@/lib/services/MarketplaceService';
 import { userService } from '@/lib/services/UserService';
@@ -25,7 +26,8 @@ export default function RequestsPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [categoryFilter, setCategoryFilter] = useState<Category | 'All'>('All');
   const [query, setQuery] = useState('');
-  const [showComposer, setShowComposer] = useState(false);\n  const [showItemComposer, setShowItemComposer] = useState(false);
+  const [showComposer, setShowComposer] = useState(false);
+  const [showItemComposer, setShowItemComposer] = useState(false);
   const [selected, setSelected] = useState<MarketplaceRequest | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [requestKey, setRequestKey] = useState<string | null>(null);
@@ -68,7 +70,13 @@ export default function RequestsPage() {
     [selected, items],
   );
 
-  const userFor = (id: string) => users.find((u) => u.id === id);\n\n  useEffect(() => {\n    const params = new URLSearchParams(window.location.search);\n    const initialQuery = params.get('q');\n    if (initialQuery) setQuery(initialQuery);\n  }, []);
+  const userFor = (id: string) => users.find((u) => u.id === id);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const initialQuery = params.get('q');
+    if (initialQuery) setQuery(initialQuery);
+  }, []);
 
   function handlePostClick() {
     if (!session || !profile) {
@@ -80,7 +88,28 @@ export default function RequestsPage() {
     setShowComposer(true);
   }
 
-  function handleListClick() {\n    if (!session || !profile) {\n      setAuthOpen(true);\n      return;\n    }\n    setSubmitError(null);\n    setShowItemComposer(true);\n  }\n\n  async function handleListItem(draft: ItemDraft) {\n    setSubmitError(null);\n    try {\n      const created = await marketplaceService.postItem(draft);\n      setItems((previous) => [created, ...previous]);\n      setShowItemComposer(false);\n    } catch {\n      setSubmitError('We could not list that item. Please check your details and try again.');\n      throw new Error('Could not list item');\n    }\n  }\n\n  async function handleSubmit(draft: RequestDraft) {
+  function handleListClick() {
+    if (!session || !profile) {
+      setAuthOpen(true);
+      return;
+    }
+    setSubmitError(null);
+    setShowItemComposer(true);
+  }
+
+  async function handleListItem(draft: ItemDraft) {
+    setSubmitError(null);
+    try {
+      const created = await marketplaceService.postItem(draft);
+      setItems((previous) => [created, ...previous]);
+      setShowItemComposer(false);
+    } catch {
+      setSubmitError('We could not list that item. Please check your details and try again.');
+      throw new Error('Could not list item');
+    }
+  }
+
+  async function handleSubmit(draft: RequestDraft) {
     setSubmitError(null);
     try {
       if (!requestKey) return;
@@ -109,7 +138,8 @@ export default function RequestsPage() {
         </button>
       </div>
 
-      {showComposer && <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/30 p-4 backdrop-blur-sm"><div className="w-full max-w-2xl animate-[dialog-in_180ms_ease-out]"><RequestComposer onSubmit={handleSubmit} onClose={() => { setShowComposer(false); setRequestKey(null); }} /></div></div>}\n      {showItemComposer && <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/30 p-4 backdrop-blur-sm"><div className="w-full max-w-2xl animate-[dialog-in_180ms_ease-out]"><ItemComposer onSubmit={handleListItem} onClose={() => setShowItemComposer(false)} /></div></div>}
+      {showComposer && <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/30 p-4 backdrop-blur-sm"><div className="w-full max-w-2xl animate-[dialog-in_180ms_ease-out]"><RequestComposer onSubmit={handleSubmit} onClose={() => { setShowComposer(false); setRequestKey(null); }} /></div></div>}
+      {showItemComposer && <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/30 p-4 backdrop-blur-sm"><div className="w-full max-w-2xl animate-[dialog-in_180ms_ease-out]"><ItemComposer onSubmit={handleListItem} onClose={() => setShowItemComposer(false)} /></div></div>}
       <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} />
       {submitError && <p className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{submitError}</p>}
 
