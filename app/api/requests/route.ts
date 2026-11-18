@@ -4,10 +4,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createPrivilegedServerClient, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { apiError, isString, isCategory, isUrgency, isNumber } from '@/lib/api-validators';
 
-function mapRequest(row: Record<string, unknown>) {
+function mapRequest(row: Record<string, unknown>, publicRequesterId?: string) {
   return {
     id: row.id,
-    requesterId: row.requester_id,
+    requesterId: publicRequesterId ?? '',
     title: row.title,
     category: row.category,
     description: row.description,
@@ -86,11 +86,11 @@ export async function POST(req: NextRequest) {
         .select('*')
         .eq('idempotency_key', body.idempotencyKey)
         .maybeSingle();
-      if (existing && existing.requester_id === profile.roll_number) return NextResponse.json(mapRequest(existing));
+      if (existing && existing.requester_id === profile.roll_number) return NextResponse.json(mapRequest(existing, user.id));
       return apiError('This request key is already in use', 409);
     }
     return apiError('Failed to create request', 500);
   }
   if (!data) return apiError('Failed to create request', 500);
-  return NextResponse.json(mapRequest(data as Record<string, unknown>), { status: 201 });
+  return NextResponse.json(mapRequest(data as Record<string, unknown>, user.id), { status: 201 });
 }
