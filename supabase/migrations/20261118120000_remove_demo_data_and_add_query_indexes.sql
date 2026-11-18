@@ -28,4 +28,52 @@ DROP POLICY IF EXISTS "anon_select_users" ON public.users;
 REVOKE SELECT ON TABLE public.users FROM anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users TO service_role;
 
+
+CREATE OR REPLACE FUNCTION public.get_marketplace_analytics()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $function$
+  WITH user_stats AS (
+    SELECT count(*) AS total, count(*) FILTER (WHERE is_verified) AS verified
+    FROM public.users
+  ),
+  item_stats AS (
+    SELECT
+      count(*) AS total,
+      count(*) FILTER (WHERE current_state <> 'AVAILABLE') AS circulating,
+      count(*) FILTER (WHERE current_state <> 'AVAILABLE' AND category IN ('Electronics', 'Lab Equipment')) AS electronics_circulating
+    FROM public.items
+  ),
+  request_stats AS (
+    SELECT category, count(*) AS total
+    FROM public.requests
+    GROUP BY category
+  ),
+  contract_stats AS (
+    SELECT
+      count(*) AS total,
+      count(*) FILTER (WHERE c.state = 'CURRENTLY_RENTED') AS active,
+      COALESCE(sum(GREATEST(0::numeric, i.replacement_cost - (GREATEST(1, c.end_date - c.start_date)::numeric * c.agreed_daily_rate) - c.deposit_amount)), 0) AS estimated_savings
+    FROM public.contracts c
+    JOIN public.items i ON i.id = c.item_id
+  )
+  SELECT jsonb_build_object(
+    'demandByCategory', COALESCE((SELECT jsonb_object_agg(category, total) FROM request_stats), '{}'::jsonb),
+    'activeContracts', contract_stats.active,
+    'verifiedUserRate', CASE WHEN user_stats.total = 0 THEN 0 ELSE user_stats.verified::numeric / user_stats.total END,
+    'estimatedSavingsVsBuying', contract_stats.estimated_savings,
+    'itemsKeptInCirculation', item_stats.circulating,
+    'estimatedEwasteAvoidedKg', round(item_stats.electronics_circulating * 1.4, 1),
+    'systemSummary', user_stats.total || ' user(s) · ' || item_stats.total || ' item(s) · ' ||
+      (SELECT count(*) FROM public.requests) || ' request(s) · ' || contract_stats.total || ' contract(s)'
+  )
+  FROM user_stats, item_stats, contract_stats;
+$function$;
+
+REVOKE ALL ON FUNCTION public.get_marketplace_analytics() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_marketplace_analytics() TO service_role;
+
 COMMIT;
