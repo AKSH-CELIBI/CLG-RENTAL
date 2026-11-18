@@ -69,13 +69,13 @@ FOR EACH ROW EXECUTE FUNCTION public.sync_users_public_id();
 DROP POLICY IF EXISTS "anon_select_items" ON public.items;
 DROP POLICY IF EXISTS "anon_select_requests" ON public.requests;
 DROP POLICY IF EXISTS "anon_select_contracts" ON public.contracts;
-REVOKE SELECT ON TABLE public.items, public.requests, public.contracts FROM anon, authenticated;
+REVOKE ALL ON TABLE public.items, public.requests, public.contracts FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.items, public.requests, public.contracts TO service_role;
 
 -- Student contact and identity data belongs in the private student_profiles table.
 -- Application server endpoints expose only the minimal public profile fields needed by the UI.
 DROP POLICY IF EXISTS "anon_select_users" ON public.users;
-REVOKE SELECT ON TABLE public.users FROM anon, authenticated;
+REVOKE ALL ON TABLE public.users FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.users TO service_role;
 
 
