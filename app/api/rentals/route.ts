@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createPrivilegedServerClient, createServerClient } from '@/lib/supabase-server';
+import { createPrivilegedServerClient, createServerClient, getAuthenticatedUser } from '@/lib/supabase-server';
 import { apiError, isString, isISODate, sanitizeId } from '@/lib/api-validators';
 
 function mapContract(row: Record<string, unknown>) {
@@ -19,37 +19,33 @@ function mapContract(row: Record<string, unknown>) {
   };
 }
 
-export async function GET(req: NextRequest) {
-  const rawUserId = req.nextUrl.searchParams.get('userId');
-  if (!rawUserId) return apiError('userId is required', 400);
+async function getStudentRollNumber(req: NextRequest): Promise<string | null> {
+  const user = await getAuthenticatedUser(req);
+  if (!user) return null;
+  const db = createPrivilegedServerClient();
+  const { data, error } = await db.from('student_profiles').select('roll_number').eq('user_id', user.id).maybeSingle();
+  if (error || !data?.roll_number) return null;
+  return data.roll_number;
+}
 
-  const userId = sanitizeId(rawUserId);
-  if (!userId) return apiError('Invalid userId', 400);
+export async function GET(req: NextRequest) {
+  const rollNumber = await getStudentRollNumber(req);
+  if (!rollNumber) return apiError('Sign in with a completed student profile to view rentals', 401);
 
   const supabase = createServerClient();
-  const { data: borrowerContracts, error: bErr } = await supabase
+  const { data, error } = await supabase
     .from('contracts')
     .select('*')
-    .eq('borrower_id', userId);
-  if (bErr) return apiError('Failed to fetch contracts', 500);
-
-  const { data: ownerContracts, error: oErr } = await supabase
-    .from('contracts')
-    .select('*')
-    .eq('owner_id', userId);
-  if (oErr) return apiError('Failed to fetch contracts', 500);
-
-  const seen = new Set<string>();
-  const merged = [...(borrowerContracts || []), ...(ownerContracts || [])].filter((c) => {
-    const dup = seen.has(c.id);
-    seen.add(c.id);
-    return !dup;
-  });
-
-  return NextResponse.json((merged as Record<string, unknown>[]).map(mapContract));
+    .or(`borrower_id.eq.${rollNumber},owner_id.eq.${rollNumber}`)
+    .order('start_date', { ascending: false });
+  if (error) return apiError('Failed to fetch contracts', 500);
+  return NextResponse.json(((data || []) as Record<string, unknown>[]).map(mapContract));
 }
 
 export async function POST(req: NextRequest) {
+  const borrowerId = await getStudentRollNumber(req);
+  if (!borrowerId) return apiError('Sign in with a completed student profile to request a rental', 401);
+
   let body: Record<string, unknown>;
   try {
     body = await req.json();
@@ -58,7 +54,6 @@ export async function POST(req: NextRequest) {
   }
 
   if (!isString(body.itemId)) return apiError('itemId is required', 400);
-  if (!isString(body.borrowerId)) return apiError('borrowerId is required', 400);
   if (!isString(body.startDate) || !isISODate(body.startDate))
     return apiError('startDate must be a valid ISO date (YYYY-MM-DD)', 400);
   if (!isString(body.endDate) || !isISODate(body.endDate))
@@ -66,10 +61,10 @@ export async function POST(req: NextRequest) {
   if (new Date(body.endDate) <= new Date(body.startDate))
     return apiError('endDate must be after startDate', 400);
 
-  const supabase = createPrivilegedServerClient();
   const itemId = sanitizeId(body.itemId);
-  const borrowerId = sanitizeId(body.borrowerId);
+  if (!itemId) return apiError('Invalid itemId', 400);
 
+  const supabase = createPrivilegedServerClient();
   const { data: itemData, error: itemError } = await supabase
     .from('items')
     .select('id, current_state')
