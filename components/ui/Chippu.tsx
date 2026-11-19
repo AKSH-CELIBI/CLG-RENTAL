@@ -99,7 +99,12 @@ export function Chippu() {
         : { role: 'assistant', text: 'I couldn’t find a close match yet. Try a category or a few words from the item name, or post a request and let campus owners respond.', results: [{ title: 'Post a request', detail: 'Broadcast what you need to campus', href: '/requests?intent=request' }] };
       setMessages((current) => [...current, assistantMessage].slice(-MAX_CONTEXT_MESSAGES));
     } catch {
-      setMessages((current) => [...current, { role: 'assistant', text: 'I couldn’t reach the marketplace right now. You can still browse requests and rentals.' , results: [{ title: 'Open marketplace', detail: 'Browse current campus activity', href: '/requests' }] }].slice(-MAX_CONTEXT_MESSAGES));
+      const errorMessage: Message = {
+        role: 'assistant',
+        text: 'I couldn’t reach the marketplace right now. You can still browse requests and rentals.',
+        results: [{ title: 'Open marketplace', detail: 'Browse current campus activity', href: '/requests' }],
+      };
+      setMessages((current) => [...current, errorMessage].slice(-MAX_CONTEXT_MESSAGES));
     } finally {
       setBusy(false);
     }
