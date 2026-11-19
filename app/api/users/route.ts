@@ -1,15 +1,17 @@
 export const dynamic = 'force-dynamic';
 
 import { NextResponse } from 'next/server';
-import { createServerClient } from '@/lib/supabase-server';
+import { createPrivilegedServerClient } from '@/lib/supabase-server';
 import { apiError } from '@/lib/api-validators';
 
-function mapUser(row: Record<string, unknown>) {
+// The public marketplace only needs display and trust fields. Never return
+// email addresses or campus ID values from this endpoint.
+function mapPublicUser(row: Record<string, unknown>) {
   return {
-    id: row.id,
+    id: row.public_id,
     name: row.name,
-    email: row.email,
-    collegeId: row.college_id,
+    email: '',
+    collegeId: '',
     department: row.department,
     academicYear: row.academic_year,
     isVerified: row.is_verified,
@@ -18,8 +20,14 @@ function mapUser(row: Record<string, unknown>) {
 }
 
 export async function GET() {
-  const supabase = createServerClient();
-  const { data, error } = await supabase.from('users').select('*');
+  const supabase = createPrivilegedServerClient();
+  const { data, error } = await supabase
+    .from('users')
+    .select('public_id, name, department, academic_year, is_verified, trust_score')
+    .order('name')
+    ;
   if (error) return apiError('Failed to fetch users', 500);
-  return NextResponse.json((data as Record<string, unknown>[]).map(mapUser));
+  return NextResponse.json((data as Record<string, unknown>[]).map(mapPublicUser), {
+    headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' },
+  });
 }

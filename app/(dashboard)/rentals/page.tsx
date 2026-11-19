@@ -7,7 +7,7 @@ import { ContractCard } from '@/components/rentals/ContractCard';
 import { rentalService } from '@/lib/services/RentalService';
 import { marketplaceService } from '@/lib/services/MarketplaceService';
 import { userService } from '@/lib/services/UserService';
-import { CURRENT_USER } from '@/lib/mock-data';
+import { useAuth } from '@/components/auth/AuthProvider';
 import { RentalContract } from '@/lib/models/RentalContract';
 import { RentalItem } from '@/lib/models/RentalItem';
 import { UserProfile } from '@/lib/models/UserProfile';
@@ -20,14 +20,22 @@ export default function RentalsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [tab, setTab] = useState<RentalTab>('borrowed');
+  const { session, profile, loading: authLoading } = useAuth();
 
   useEffect(() => {
+    if (authLoading) return;
+    if (!session || !profile) {
+      setContracts([]);
+      setLoading(false);
+      return;
+    }
+    const profileId = profile.publicId;
     let active = true;
     async function refreshRentals(initial: boolean) {
       if (initial) setLoading(true);
       try {
         const [c, i, u] = await Promise.all([
-          rentalService.listContractsForUser(CURRENT_USER.id),
+          rentalService.listContractsForUser(profileId),
           marketplaceService.listItems(),
           userService.list(),
         ]);
@@ -43,12 +51,12 @@ export default function RentalsPage() {
       }
     }
     refreshRentals(true);
-    const timer = window.setInterval(() => refreshRentals(false), 10000);
+    const timer = window.setInterval(() => refreshRentals(false), 30000);
     return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [authLoading, session, profile?.rollNumber, profile?.publicId]);
 
-  const borrowed = useMemo(() => contracts.filter((c) => c.borrowerId === CURRENT_USER.id), [contracts]);
-  const hosted = useMemo(() => contracts.filter((c) => c.ownerId === CURRENT_USER.id), [contracts]);
+  const borrowed = useMemo(() => contracts.filter((c) => c.borrowerId === profile?.publicId), [contracts, profile?.publicId]);
+  const hosted = useMemo(() => contracts.filter((c) => c.ownerId === profile?.publicId), [contracts, profile?.rollNumber]);
   const visible = tab === 'borrowed' ? borrowed : hosted;
 
   const itemFor = (id: string) => items.find((i) => i.id === id);
@@ -77,6 +85,7 @@ export default function RentalsPage() {
         <RentalTabs active={tab} onChange={setTab} borrowedCount={borrowed.length} hostedCount={hosted.length} />
       </div>
 
+      {!authLoading && (!session || !profile) && <p className="mt-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-900">Sign in and complete your student profile to see your rentals.</p>}
       {loadError && <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}
       {actionError && <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{actionError}</p>}
 

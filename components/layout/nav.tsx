@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { ClipboardList, LayoutGrid, LineChart, GraduationCap, Bell } from 'lucide-react';
-import { CURRENT_USER } from '@/lib/mock-data';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { AuthDialog } from '@/components/auth/AuthDialog';
 import { Chippu } from '@/components/ui/Chippu';
@@ -20,7 +19,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { session, profile } = useAuth();
   const [authOpen, setAuthOpen] = useState(false);
-  const initials = profile?.fullName.split(' ').map((part) => part[0]).slice(0, 2).join('') ?? CURRENT_USER.initials;
+  const initials = profile?.fullName.split(' ').map((part) => part[0]).slice(0, 2).join('') ?? 'CR';
 
   return (
     <div className="min-h-screen bg-[color:var(--bg-surface)]">

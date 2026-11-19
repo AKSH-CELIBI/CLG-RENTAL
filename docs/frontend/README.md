@@ -174,3 +174,10 @@ React state update → re-render
 ```
 
 Every service maps raw database rows (snake_case) into typed class instances (camelCase) via the private `to*` factory functions, so the UI always works with rich domain objects that have methods (`describe()`, `isOpenForRequests()`, `advance()`, `rentToOwnEquity()`) rather than plain data.
+
+
+### Chippu help desk and listing actions
+
+Chippu now searches the marketplace request and item APIs, returns matching items with price and availability details, and links to filtered marketplace results. It routes users to requests, item listing, rentals, analytics, and account flows. Its conversation history retains the latest 12 exchanges in tab session storage so follow-up questions can refer to recent searches. This is a local retrieval helper; it does not call a generative AI model.
+
+The marketplace page includes a student item listing form. Listing an item or broadcasting a request opens the sign-in/profile dialog when needed. Successful writes use the authenticated API route and are stored in the items or requests table.

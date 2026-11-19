@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabaseBrowser } from '@/lib/supabase-browser';
 
 type StudentProfile = {
+  publicId: string;
   rollNumber: string;
   collegeId: string;
   phoneNumber: string;
@@ -20,7 +21,7 @@ type AuthContextValue = {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
-  saveProfile: (profile: Omit<StudentProfile, 'email'>) => Promise<void>;
+  saveProfile: (profile: Omit<StudentProfile, 'email' | 'publicId'>) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -34,6 +35,7 @@ async function loadProfile(userId: string): Promise<StudentProfile | null> {
   if (error) throw error;
   if (!data) return null;
   return {
+    publicId: userId,
     rollNumber: data.roll_number,
     collegeId: data.college_id,
     phoneNumber: data.phone_number,
@@ -50,31 +52,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    supabaseBrowser.auth.getSession().then(({ data }) => {
-      if (!mounted) return;
-      setSession(data.session);
-      if (data.session) {
-        loadProfile(data.session.user.id).then(setProfile).catch(() => setProfile(null));
-      }
-      setLoading(false);
-    });
+    let profileRequest = 0;
 
-    const { data } = supabaseBrowser.auth.onAuthStateChange((_, nextSession) => {
+    async function applySession(nextSession: Session | null) {
+      if (!mounted) return;
+      const requestId = ++profileRequest;
       setSession(nextSession);
       if (!nextSession) {
         setProfile(null);
         setLoading(false);
         return;
       }
-      (async () => {
-        try {
-          setProfile(await loadProfile(nextSession.user.id));
-        } catch {
-          setProfile(null);
-        }
-      })();
-      setLoading(false);
+
+      setLoading(true);
+      try {
+        const nextProfile = await loadProfile(nextSession.user.id);
+        if (mounted && requestId === profileRequest) setProfile(nextProfile);
+      } catch {
+        if (mounted && requestId === profileRequest) setProfile(null);
+      } finally {
+        if (mounted && requestId === profileRequest) setLoading(false);
+      }
+    }
+
+    const { data } = supabaseBrowser.auth.onAuthStateChange((_event, nextSession) => {
+      void applySession(nextSession);
     });
+    void supabaseBrowser.auth.getSession()
+      .then(({ data: sessionData, error }) => {
+        if (error) throw error;
+        return applySession(sessionData.session);
+      })
+      .catch(() => {
+        if (mounted) {
+          setSession(null);
+          setProfile(null);
+          setLoading(false);
+        }
+      });
 
     return () => {
       mounted = false;
@@ -109,7 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           p_full_name: nextProfile.fullName,
         });
         if (error || !data) throw error ?? new Error('Could not save profile');
-        setProfile({ ...nextProfile, email: session?.user.email ?? '' });
+        setProfile({ ...nextProfile, publicId: session?.user.id ?? '', email: session?.user.email ?? '' });
       },
     }),
     [loading, profile, session],

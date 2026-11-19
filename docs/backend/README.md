@@ -280,3 +280,10 @@ All three use `LANGUAGE plpgsql SECURITY DEFINER SET search_path = public`. Publ
 | student_profiles | (none) | own-row CRUD via `auth.uid()` | (via function) |
 
 The browser (anon key) can read all marketplace data but cannot write anything directly. All writes flow through API route handlers that use the service-role key to call the SECURITY DEFINER functions. `student_profiles` is private to each authenticated student.
+
+
+## Security and scale update
+
+The latest migration removes fixed demo records, adds opaque public UUIDs to student rows, keeps roll numbers as internal foreign keys, revokes direct public-table reads, adds indexes for common category, recency, owner, and contract lookups, and installs a database aggregation function for analytics. Public API handlers return a small profile projection without email or college ID. Apply the migration before deploying code that depends on these permissions and fields.
+
+The server-side API is the only public data access path after the migration. It validates the signed-in user and student profile before writes. Read endpoints send short shared-cache headers; analytics executes as one database aggregation instead of fetching full tables into a serverless function. This is a baseline for growth, not a capacity guarantee: production sizing, database connection pooling, distributed rate limits, monitoring, and load testing depend on the hosting and Supabase project configuration.
