@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/components/layout/nav';
 import { RentalTabs, RentalTab } from '@/components/rentals/RentalTabs';
 import { ContractCard } from '@/components/rentals/ContractCard';
@@ -20,32 +21,35 @@ export default function RentalsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [tab, setTab] = useState<RentalTab>('borrowed');
+  const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    async function refreshRentals(initial: boolean) {
+  const refreshRentals = useCallback(
+    async (initial: boolean) => {
       if (initial) setLoading(true);
+      setRefreshing(true);
       try {
         const [c, i, u] = await Promise.all([
           rentalService.listContractsForUser(CURRENT_USER.id),
           marketplaceService.listItems(),
           userService.list(),
         ]);
-        if (!active) return;
         setContracts(c);
         setItems(i);
         setUsers(u);
         setLoadError(null);
       } catch {
-        if (active && initial) setLoadError('We could not load rentals. Please refresh and try again.');
+        if (initial) setLoadError('We could not load rentals. Please try refreshing.');
       } finally {
-        if (active && initial) setLoading(false);
+        if (initial) setLoading(false);
+        setRefreshing(false);
       }
-    }
+    },
+    [],
+  );
+
+  useEffect(() => {
     refreshRentals(true);
-    const timer = window.setInterval(() => refreshRentals(false), 10000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [refreshRentals]);
 
   const borrowed = useMemo(() => contracts.filter((c) => c.borrowerId === CURRENT_USER.id), [contracts]);
   const hosted = useMemo(() => contracts.filter((c) => c.ownerId === CURRENT_USER.id), [contracts]);
@@ -73,8 +77,18 @@ export default function RentalsPage() {
         </p>
       </div>
 
-      <div className="mt-4 max-w-xs">
-        <RentalTabs active={tab} onChange={setTab} borrowedCount={borrowed.length} hostedCount={hosted.length} />
+      <div className="mt-4 flex items-center justify-between">
+        <div className="max-w-xs">
+          <RentalTabs active={tab} onChange={setTab} borrowedCount={borrowed.length} hostedCount={hosted.length} />
+        </div>
+        <button
+          onClick={() => refreshRentals(false)}
+          disabled={refreshing}
+          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+          aria-label="Refresh rentals"
+        >
+          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+        </button>
       </div>
 
       {loadError && <p className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { AppShell } from '@/components/layout/nav';
 import { KpiCard } from '@/components/analytics/KpiCard';
 import { DemandHeatmap } from '@/components/analytics/DemandHeatmap';
@@ -10,30 +11,40 @@ import { analyticsService, AnalyticsSnapshot } from '@/lib/services/AnalyticsSer
 export default function AnalyticsPage() {
   const [snapshot, setSnapshot] = useState<AnalyticsSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refreshAnalytics = useCallback(async (initial: boolean) => {
+    setRefreshing(true);
+    try {
+      const nextSnapshot = await analyticsService.getSnapshot();
+      setSnapshot(nextSnapshot);
+      setLoadError(null);
+    } catch {
+      if (initial) setLoadError('We could not load analytics right now. Please try refreshing.');
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    async function refreshAnalytics(initial: boolean) {
-      try {
-        const nextSnapshot = await analyticsService.getSnapshot();
-        if (active) {
-          setSnapshot(nextSnapshot);
-          setLoadError(null);
-        }
-      } catch {
-        if (active && initial) setLoadError('We could not load analytics right now. Please refresh and try again.');
-      }
-    }
     refreshAnalytics(true);
-    const timer = window.setInterval(() => refreshAnalytics(false), 10000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [refreshAnalytics]);
 
   return (
     <AppShell>
-      <div>
-        <h1 className="text-xl font-semibold text-[color:var(--text-main)]">Platform analytics</h1>
-        <p className="text-sm text-slate-500">A campus-wide view for faculty evaluation.</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-semibold text-[color:var(--text-main)]">Platform analytics</h1>
+          <p className="text-sm text-slate-500">A campus-wide view for faculty evaluation.</p>
+        </div>
+        <button
+          onClick={() => refreshAnalytics(false)}
+          disabled={refreshing}
+          className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+          aria-label="Refresh analytics"
+        >
+          <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+        </button>
       </div>
 
       {!snapshot && !loadError && <p className="mt-4 text-sm text-slate-400">Loading analytics…</p>}

@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Plus, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/components/layout/nav';
 import { CategoryFilterList } from '@/components/requests/CategoryFilterList';
 import { RequestCard } from '@/components/requests/RequestCard';
@@ -29,29 +29,32 @@ export default function RequestsPage() {
   const [selected, setSelected] = useState<MarketplaceRequest | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [requestKey, setRequestKey] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const { session, profile } = useAuth();
 
-  useEffect(() => {
-    let active = true;
-    async function refreshMarketplace(initial: boolean) {
+  const refreshMarketplace = useCallback(
+    async (initial: boolean) => {
       if (initial) setLoading(true);
+      setRefreshing(true);
       try {
         const [r, i, u] = await Promise.all([marketplaceService.listRequests(), marketplaceService.listItems(), userService.list()]);
-        if (!active) return;
         setRequests(r);
         setItems(i);
         setUsers(u);
         setLoadError(null);
       } catch {
-        if (active && initial) setLoadError('We could not load marketplace data. Please refresh and try again.');
+        if (initial) setLoadError('We could not load marketplace data. Please try refreshing.');
       } finally {
-        if (active && initial) setLoading(false);
+        if (initial) setLoading(false);
+        setRefreshing(false);
       }
-    }
+    },
+    [],
+  );
+
+  useEffect(() => {
     refreshMarketplace(true);
-    const timer = window.setInterval(() => refreshMarketplace(false), 10000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, []);
+  }, [refreshMarketplace]);
 
   const filtered = useMemo(
     () =>
@@ -100,13 +103,23 @@ export default function RequestsPage() {
           <h1 className="text-xl font-semibold text-[color:var(--text-main)]">Marketplace requests</h1>
           <p className="text-sm text-slate-500">Broadcast what you need — verified peers on campus respond directly.</p>
         </div>
-        <button
-          onClick={handlePostClick}
-          className="flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white"
-          style={{ backgroundColor: 'var(--brand-campus)' }}
-        >
-          <Plus className="h-4 w-4" /> Post request
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => refreshMarketplace(false)}
+            disabled={refreshing}
+            className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
+            aria-label="Refresh requests"
+          >
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
+          </button>
+          <button
+            onClick={handlePostClick}
+            className="flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-sm font-medium text-white"
+            style={{ backgroundColor: 'var(--brand-campus)' }}
+          >
+            <Plus className="h-4 w-4" /> Post request
+          </button>
+        </div>
       </div>
 
       {showComposer && <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/30 p-4 backdrop-blur-sm"><div className="w-full max-w-2xl animate-[dialog-in_180ms_ease-out]"><RequestComposer onSubmit={handleSubmit} onClose={() => { setShowComposer(false); setRequestKey(null); }} /></div></div>}
