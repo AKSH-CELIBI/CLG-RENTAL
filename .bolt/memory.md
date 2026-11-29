@@ -3,7 +3,7 @@
 ## Product intent & audience
 
 - User is building a production-grade web application with Next.js.
-- Current focus is refining an existing project through incremental "tweaks" rather than greenfield scaffolding.
+- Current focus is refining an existing project through incremental tweaks rather than greenfield scaffolding.
 - Intent is to publish/deploy the project to a GitHub repository.
 
 ## Brand personality & voice
@@ -23,10 +23,12 @@
 - Client components using hooks (`useState`, `useEffect`) must include `"use client"` at top of file.
 - Avoid hydration attribute mismatch warnings (e.g., `class`/`style` server-only extra attributes).
 - **GitHub publishing:** Bolt cannot push to GitHub directly. User must connect GitHub via Bolt's interface or use export/version history options to publish changes.
+- **Local development:** Bolt cannot start or share a localhost URL. Live preview is via the Bolt preview panel; local dev requires downloading the project and running `npm run dev` (serves at `http://localhost:3000`).
+- **Deployment config:** Project already includes Netlify configuration files, indicating Netlify as the intended deployment platform.
 
 ## Open questions & assumptions
 
 - Specific tweaks the user wants are not yet enumerated.
 - GitHub repo name/owner not yet provided.
-- Deployment target beyond GitHub (e.g., Vercel) is unknown.
+- Whether the user intends to deploy via Netlify exclusively or also via Vercel/other platforms is unconfirmed.
 - No branding, content, or feature scope captured yet.
