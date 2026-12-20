@@ -13,6 +13,8 @@ export class MarketplaceRequest implements Describable {
     public urgency: Urgency,
     public createdAt: string,
     public offersCount: number = 0,
+    public requesterName: string = 'Campus Peer',
+    public requesterVerified: boolean = false,
   ) {}
 
   totalBudget(): number {

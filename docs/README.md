@@ -20,7 +20,7 @@ Campus-only **reverse marketplace** for short-term academic gear rentals. Instea
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 14 (App Router) + React 18 |
+| Framework | Next.js 15 (App Router) + React 19 |
 | Language | TypeScript 5 |
 | Styling | Tailwind CSS 3 + CSS custom properties (design tokens) |
 | Icons | lucide-react |
