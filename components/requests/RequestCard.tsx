@@ -1,5 +1,4 @@
 import { MarketplaceRequest } from '@/lib/models/MarketplaceRequest';
-import { UserProfile } from '@/lib/models/UserProfile';
 import { Urgency } from '@/lib/types/marketplace';
 
 const URGENCY_STYLE: Record<Urgency, string> = {
@@ -11,12 +10,11 @@ const URGENCY_STYLE: Record<Urgency, string> = {
 
 type Props = {
   request: MarketplaceRequest;
-  requester?: UserProfile;
   selected: boolean;
   onSelect: () => void;
 };
 
-export function RequestCard({ request, requester, selected, onSelect }: Props) {
+export function RequestCard({ request, selected, onSelect }: Props) {
   return (
     <button
       onClick={onSelect}
@@ -37,7 +35,7 @@ export function RequestCard({ request, requester, selected, onSelect }: Props) {
           {request.category} · {request.durationDays}d · up to ₹{request.maxBudgetPerDay}/day
         </span>
         <span>
-          {requester?.name.split(' ')[0] ?? 'Unknown'} · {request.offersCount} offer
+          {request.requesterName.split(' ')[0]} · {request.offersCount} offer
           {request.offersCount === 1 ? '' : 's'}
         </span>
       </div>

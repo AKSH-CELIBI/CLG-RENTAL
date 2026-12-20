@@ -1,11 +1,21 @@
-import { RENTAL_STATE_ORDER, RentalState, STATE_META } from '@/lib/types/marketplace';
+import { CONTRACT_LIFECYCLE_ORDER, RentalState, STATE_META } from '@/lib/types/marketplace';
+import { StateBadge } from '@/components/ui/state-badge';
 
 export function LifecycleProgressBar({ current }: { current: RentalState }) {
-  const currentIndex = RENTAL_STATE_ORDER.indexOf(current);
+  const currentIndex = CONTRACT_LIFECYCLE_ORDER.indexOf(current);
+
+  if (currentIndex === -1) {
+    return (
+      <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+        <span className="text-xs text-slate-500">Contract status</span>
+        <StateBadge state={current} />
+      </div>
+    );
+  }
 
   return (
     <div className="flex items-center">
-      {RENTAL_STATE_ORDER.map((stage, i) => {
+      {CONTRACT_LIFECYCLE_ORDER.map((stage, i) => {
         const meta = STATE_META[stage];
         const reached = i <= currentIndex;
         return (
@@ -25,7 +35,7 @@ export function LifecycleProgressBar({ current }: { current: RentalState }) {
                 {meta.label}
               </span>
             </div>
-            {i < RENTAL_STATE_ORDER.length - 1 && (
+            {i < CONTRACT_LIFECYCLE_ORDER.length - 1 && (
               <div
                 className="mx-1 h-0.5 flex-1 transition-colors"
                 style={{ backgroundColor: i < currentIndex ? meta.color : '#E2E8F0' }}

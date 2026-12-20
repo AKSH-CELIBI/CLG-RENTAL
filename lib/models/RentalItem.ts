@@ -12,13 +12,15 @@ export class RentalItem implements Describable {
     public replacementCost: number,
     public isRentToOwnAvailable: boolean,
     public currentState: RentalState,
+    public ownerName: string = 'Campus Peer',
+    public ownerVerified: boolean = false,
   ) {}
 
   get stateLabel(): string {
-    return STATE_META[this.currentState].label;
+    return STATE_META[this.currentState]?.label ?? this.currentState;
   }
   get stateColor(): string {
-    return STATE_META[this.currentState].color;
+    return STATE_META[this.currentState]?.color ?? 'var(--state-available)';
   }
 
   isOpenForRequests(): boolean {

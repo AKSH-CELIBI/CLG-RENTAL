@@ -1,6 +1,6 @@
 # Frontend Documentation
 
-The frontend is a Next.js 14 App Router application. All interactive pages are client components (`'use client'`). The UI is styled with Tailwind CSS plus CSS custom-property design tokens, and supports light/dark themes.
+The frontend is a Next.js 15 App Router application. All interactive pages are client components (`'use client'`). The UI is styled with Tailwind CSS plus CSS custom-property design tokens, and supports light/dark themes.
 
 ---
 

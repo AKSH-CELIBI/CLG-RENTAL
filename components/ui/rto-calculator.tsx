@@ -7,16 +7,16 @@ export function RtoCalculator({ item }: { item: RentalItem }) {
   const [months, setMonths] = useState(3);
 
   const equityBuilt = useMemo(() => item.rentToOwnEquity(months), [item, months]);
-  const pct = Math.round((equityBuilt / item.replacementCost) * 100);
+  const pct = item.replacementCost > 0 ? Math.round((equityBuilt / item.replacementCost) * 100) : 0;
   const buyoutRemaining = Math.max(item.replacementCost - equityBuilt, 0);
-  const canBuyout = pct >= 100;
+  const canBuyout = pct >= 100 && item.replacementCost > 0;
 
-  if (!item.isRentToOwnAvailable) return null;
+  if (!item.isRentToOwnAvailable || item.replacementCost <= 0) return null;
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
       <p className="text-sm font-semibold text-[color:var(--text-main)]">Rent-to-Own calculator</p>
-      <p className="mt-0.5 text-xs text-slate-500">Every rental payment counts toward owning this item outright.</p>
+      <p className="mt-0.5 text-xs text-slate-500">Estimate how rental payments accumulate toward item value.</p>
 
       <div className="mt-4 flex items-center justify-between text-xs text-slate-500">
         <span>Months rented</span>
@@ -49,13 +49,9 @@ export function RtoCalculator({ item }: { item: RentalItem }) {
         </span>
       </div>
 
-      <button
-        disabled={!canBuyout}
-        className="mt-4 w-full rounded-lg py-2 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
-        style={canBuyout ? { backgroundColor: 'var(--brand-campus)' } : undefined}
-      >
-        {canBuyout ? 'Buy out now — ₹0 remaining' : `Buy out for ₹${buyoutRemaining.toLocaleString('en-IN')} more`}
-      </button>
+      <p className="mt-3 text-center text-xs font-medium text-slate-500">
+        {canBuyout ? 'Full replacement value reached' : `₹${buyoutRemaining.toLocaleString('en-IN')} remaining to threshold`}
+      </p>
     </div>
   );
 }

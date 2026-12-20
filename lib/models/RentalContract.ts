@@ -1,4 +1,8 @@
-import { RENTAL_STATE_ORDER, RentalState } from '@/lib/types/marketplace';
+import {
+  CONTRACT_LIFECYCLE_ORDER,
+  ContractAction,
+  RentalState,
+} from '@/lib/types/marketplace';
 import { Describable } from './Describable';
 
 export class InvalidStateTransitionError extends Error {}
@@ -15,26 +19,83 @@ export class RentalContract implements Describable {
     public depositAmount: number,
     public state: RentalState,
     public eSignatureHash: string = '',
+    public itemTitle?: string,
+    public borrowerName?: string,
+    public ownerName?: string,
+    public rejectedReason: string | null = null,
   ) {}
 
   private get stateIndex(): number {
-    return RENTAL_STATE_ORDER.indexOf(this.state);
+    return CONTRACT_LIFECYCLE_ORDER.indexOf(this.state);
+  }
+
+  isTerminal(): boolean {
+    return (
+      this.state === RentalState.COMPLETED ||
+      this.state === RentalState.REJECTED ||
+      this.state === RentalState.CANCELLED ||
+      this.state === RentalState.DISPUTED
+    );
   }
 
   isAtFinalStage(): boolean {
-    return this.stateIndex === RENTAL_STATE_ORDER.length - 1;
+    return this.isTerminal() || this.stateIndex === CONTRACT_LIFECYCLE_ORDER.length - 1;
   }
 
-  advance(): RentalState {
-    if (this.isAtFinalStage()) {
-      throw new InvalidStateTransitionError(`Contract ${this.id} is already at its final stage (${this.state}).`);
+  availableActionsFor(actorId: string): { action: ContractAction; label: string; variant: 'primary' | 'danger' | 'secondary' }[] {
+    const isOwner = actorId === this.ownerId;
+    const isBorrower = actorId === this.borrowerId;
+
+    switch (this.state) {
+      case RentalState.RENTAL_REQUESTED:
+        if (isOwner) {
+          return [
+            { action: 'APPROVE', label: 'Accept request', variant: 'primary' },
+            { action: 'REJECT', label: 'Decline', variant: 'danger' },
+          ];
+        }
+        if (isBorrower) {
+          return [{ action: 'CANCEL', label: 'Cancel request', variant: 'secondary' }];
+        }
+        return [];
+
+      case RentalState.APPROVED:
+        if (isBorrower) {
+          return [
+            { action: 'START_RENTAL', label: 'Confirm handover', variant: 'primary' },
+            { action: 'CANCEL', label: 'Cancel booking', variant: 'secondary' },
+          ];
+        }
+        return [];
+
+      case RentalState.CURRENTLY_RENTED:
+        if (isBorrower) {
+          return [{ action: 'INITIATE_RETURN', label: 'Mark as returned', variant: 'primary' }];
+        }
+        return [];
+
+      case RentalState.RETURNED:
+        if (isOwner) {
+          return [
+            {
+              action: 'CONFIRM_RETURN',
+              label: 'Confirm condition & release deposit',
+              variant: 'primary',
+            },
+          ];
+        }
+        return [];
+
+      default:
+        return [];
     }
-    this.state = RENTAL_STATE_ORDER[this.stateIndex + 1];
-    return this.state;
   }
 
   durationDays(): number {
-    return Math.max(1, Math.round((+new Date(this.endDate) - +new Date(this.startDate)) / 86_400_000));
+    const startMs = Date.parse(`${this.startDate}T00:00:00Z`);
+    const endMs = Date.parse(`${this.endDate}T00:00:00Z`);
+    if (Number.isNaN(startMs) || Number.isNaN(endMs)) return 1;
+    return Math.max(1, Math.round((endMs - startMs) / 86_400_000));
   }
 
   totalRentalFee(): number {

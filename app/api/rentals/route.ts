@@ -1,93 +1,171 @@
 export const dynamic = 'force-dynamic';
 
-import { NextRequest, NextResponse } from 'next/server';
-import { createPrivilegedServerClient, createServerClient } from '@/lib/supabase-server';
-import { apiError, isString, isISODate, sanitizeId } from '@/lib/api-validators';
+import { NextRequest } from 'next/server';
+import { createPrivilegedServerClient, getAuthenticatedUser, getMarketplaceActor } from '@/lib/supabase-server';
+import {
+  apiError,
+  apiOk,
+  createRentalSchema,
+  mapPostgresError,
+  paginationQuerySchema,
+  parseJsonBody,
+  verifySameOrigin,
+} from '@/lib/api-validators';
+import { enforceRateLimit } from '@/lib/security/rate-limit';
+import { recordAuditEvent } from '@/lib/security/audit';
+import { createNotification } from '@/lib/notifications';
+import type { PaginatedResponse, RentalContractDTO } from '@/lib/types/api';
+import type { RentalState } from '@/lib/types/marketplace';
 
-function mapContract(row: Record<string, unknown>) {
+function mapContract(
+  row: Record<string, unknown>,
+  itemTitles?: Map<string, string>,
+  userNames?: Map<string, string>,
+): RentalContractDTO {
+  const itemId = row.item_id as string;
+  const borrowerId = row.borrower_id as string;
+  const ownerId = row.owner_id as string;
   return {
-    id: row.id,
-    itemId: row.item_id,
-    borrowerId: row.borrower_id,
-    ownerId: row.owner_id,
-    startDate: row.start_date,
-    endDate: row.end_date,
+    id: row.id as string,
+    itemId,
+    itemTitle: itemTitles?.get(itemId),
+    borrowerId,
+    borrowerName: userNames?.get(borrowerId),
+    ownerId,
+    ownerName: userNames?.get(ownerId),
+    institutionId: (row.institution_id as string) ?? 'tiet',
+    requestId: (row.request_id as string | null) ?? null,
+    startDate: row.start_date as string,
+    endDate: row.end_date as string,
     agreedDailyRate: Number(row.agreed_daily_rate),
     depositAmount: Number(row.deposit_amount),
-    state: row.state,
-    eSignatureHash: row.e_signature_hash || '',
+    state: row.state as RentalState,
+    eSignatureHash: (row.e_signature_hash as string) || '',
+    rejectedReason: (row.rejected_reason as string | null) ?? null,
   };
 }
 
 export async function GET(req: NextRequest) {
-  const rawUserId = req.nextUrl.searchParams.get('userId');
-  if (!rawUserId) return apiError('userId is required', 400);
+  const authUser = await getAuthenticatedUser(req);
+  if (!authUser) {
+    return apiError('Sign in is required to view your rental contracts', 401, 'UNAUTHORIZED');
+  }
 
-  const userId = sanitizeId(rawUserId);
-  if (!userId) return apiError('Invalid userId', 400);
-
-  const supabase = createServerClient();
-  const { data: borrowerContracts, error: bErr } = await supabase
-    .from('contracts')
-    .select('*')
-    .eq('borrower_id', userId);
-  if (bErr) return apiError('Failed to fetch contracts', 500);
-
-  const { data: ownerContracts, error: oErr } = await supabase
-    .from('contracts')
-    .select('*')
-    .eq('owner_id', userId);
-  if (oErr) return apiError('Failed to fetch contracts', 500);
-
-  const seen = new Set<string>();
-  const merged = [...(borrowerContracts || []), ...(ownerContracts || [])].filter((c) => {
-    const dup = seen.has(c.id);
-    seen.add(c.id);
-    return !dup;
+  const queryParsed = paginationQuerySchema.safeParse({
+    limit: req.nextUrl.searchParams.get('limit') ?? undefined,
+    offset: req.nextUrl.searchParams.get('offset') ?? undefined,
   });
+  if (!queryParsed.success) {
+    return apiError(queryParsed.error.issues[0]?.message || 'Invalid query parameters', 400, 'VALIDATION_ERROR');
+  }
 
-  return NextResponse.json((merged as Record<string, unknown>[]).map(mapContract));
+  const { limit, offset } = queryParsed.data;
+  const admin = createPrivilegedServerClient();
+
+  const { data, error, count } = await admin
+    .from('contracts')
+    .select('*', { count: 'exact' })
+    .or(`borrower_auth_id.eq.${authUser.id},owner_auth_id.eq.${authUser.id}`)
+    .order('updated_at', { ascending: false })
+    .range(offset, offset + limit - 1);
+
+  if (error) return apiError('Failed to fetch contracts', 500, 'INTERNAL_ERROR');
+
+  const rows = (data ?? []) as Record<string, unknown>[];
+  const itemTitles = new Map<string, string>();
+  const userNames = new Map<string, string>();
+
+  if (rows.length > 0) {
+    const itemIds = Array.from(new Set(rows.map((r) => r.item_id as string)));
+    const userIds = Array.from(
+      new Set(rows.flatMap((r) => [r.borrower_id as string, r.owner_id as string])),
+    );
+
+    const [itemsRes, usersRes] = await Promise.all([
+      admin.from('items').select('id, title').in('id', itemIds),
+      admin.from('users').select('id, name').in('id', userIds),
+    ]);
+
+    for (const item of itemsRes.data ?? []) {
+      itemTitles.set(item.id as string, item.title as string);
+    }
+    for (const u of usersRes.data ?? []) {
+      userNames.set(u.id as string, u.name as string);
+    }
+  }
+
+  const payload: PaginatedResponse<RentalContractDTO> = {
+    items: rows.map((row) => mapContract(row, itemTitles, userNames)),
+    total: count ?? rows.length,
+    limit,
+    offset,
+  };
+
+  return apiOk(payload);
 }
 
 export async function POST(req: NextRequest) {
-  let body: Record<string, unknown>;
-  try {
-    body = await req.json();
-  } catch {
-    return apiError('Invalid JSON body', 400);
+  if (!verifySameOrigin(req)) {
+    await recordAuditEvent(req, { action: 'CSRF_BLOCKED', targetType: 'contract' });
+    return apiError('Invalid request origin', 403, 'CSRF_FORBIDDEN');
   }
 
-  if (!isString(body.itemId)) return apiError('itemId is required', 400);
-  if (!isString(body.borrowerId)) return apiError('borrowerId is required', 400);
-  if (!isString(body.startDate) || !isISODate(body.startDate))
-    return apiError('startDate must be a valid ISO date (YYYY-MM-DD)', 400);
-  if (!isString(body.endDate) || !isISODate(body.endDate))
-    return apiError('endDate must be a valid ISO date (YYYY-MM-DD)', 400);
-  if (new Date(body.endDate) <= new Date(body.startDate))
-    return apiError('endDate must be after startDate', 400);
-
-  const supabase = createPrivilegedServerClient();
-  const itemId = sanitizeId(body.itemId);
-  const borrowerId = sanitizeId(body.borrowerId);
-
-  const { data: itemData, error: itemError } = await supabase
-    .from('items')
-    .select('id, current_state')
-    .eq('id', itemId)
-    .maybeSingle();
-  if (itemError) return apiError('Failed to fetch item', 500);
-  if (!itemData) return apiError('Item not found', 404);
-  if (itemData.current_state !== 'AVAILABLE' && itemData.current_state !== 'AVAILABLE_AGAIN') {
-    return apiError('Item is not open for new requests', 409);
+  const authUser = await getAuthenticatedUser(req);
+  if (!authUser) {
+    return apiError('Sign in is required to request a rental', 401, 'UNAUTHORIZED');
   }
 
-  const { data: contractData, error: contractError } = await supabase.rpc('create_rental_request', {
+  const limited = await enforceRateLimit(req, 'rental_create', authUser.id, 20, 600);
+  if (limited) return limited;
+
+  const actor = await getMarketplaceActor(req);
+  if (!actor) {
+    return apiError('Complete your student profile before requesting a rental', 422, 'PROFILE_REQUIRED');
+  }
+  if (!actor.isVerified) {
+    return apiError('Verify your institutional @thapar.edu email before renting', 403, 'VERIFICATION_REQUIRED');
+  }
+
+  const parsed = await parseJsonBody(req, createRentalSchema);
+  if (!parsed.ok) return parsed.response;
+
+  const { itemId, startDate, endDate, requestId } = parsed.data;
+  const admin = createPrivilegedServerClient();
+
+  const { data: contractData, error: contractError } = await admin.rpc('create_rental_request', {
     p_item_id: itemId,
-    p_borrower_id: borrowerId,
-    p_start_date: body.startDate,
-    p_end_date: body.endDate,
+    p_borrower_auth_id: authUser.id,
+    p_start_date: startDate,
+    p_end_date: endDate,
+    p_request_id: requestId ?? null,
   });
-  if (contractError || !contractData) return apiError('Item is no longer available', 409);
 
-  return NextResponse.json(mapContract(contractData as Record<string, unknown>), { status: 201 });
+  if (contractError) {
+    return mapPostgresError(contractError, 'Rental could not be created');
+  }
+  if (!contractData) {
+    return apiError('Rental could not be created', 500, 'INTERNAL_ERROR');
+  }
+
+  const mapped = mapContract(contractData as Record<string, unknown>);
+  const rawRow = contractData as Record<string, unknown>;
+  await createNotification({
+    recipientAuthId: rawRow.owner_auth_id as string | undefined,
+    institutionId: mapped.institutionId,
+    type: 'CONTRACT_UPDATE',
+    title: 'New rental request received',
+    body: `${actor.name.split(' ')[0]} requested your item (${startDate} → ${endDate}).`,
+    link: '/rentals',
+  });
+  await recordAuditEvent(req, {
+    actorAuthId: authUser.id,
+    actorMarketplaceId: actor.marketplaceUserId,
+    institutionId: actor.institutionId,
+    action: 'RENTAL_CREATED',
+    targetType: 'contract',
+    targetId: mapped.id,
+    metadata: { itemId, startDate, endDate },
+  });
+
+  return apiOk(mapped, 201);
 }

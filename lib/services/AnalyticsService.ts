@@ -1,17 +1,14 @@
-export interface AnalyticsSnapshot {
-  demandByCategory: Record<string, number>;
-  activeContracts: number;
-  verifiedUserRate: number;
-  estimatedSavingsVsBuying: number;
-  itemsKeptInCirculation: number;
-  estimatedEwasteAvoidedKg: number;
-  systemSummary: string;
-}
+import type { AnalyticsSnapshotDTO } from '@/lib/types/api';
+
+export type AnalyticsSnapshot = AnalyticsSnapshotDTO;
 
 export class AnalyticsService {
   async getSnapshot(): Promise<AnalyticsSnapshot> {
-    const res = await fetch('/api/analytics');
-    if (!res.ok) throw new Error('Failed to fetch analytics');
+    const res = await fetch('/api/analytics', { credentials: 'same-origin' });
+    if (!res.ok) {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      throw new Error(err.error || 'Failed to fetch analytics');
+    }
     return (await res.json()) as AnalyticsSnapshot;
   }
 }

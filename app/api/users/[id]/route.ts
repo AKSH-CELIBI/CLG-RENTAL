@@ -1,27 +1,45 @@
 export const dynamic = 'force-dynamic';
 
-import { NextResponse } from 'next/server';
-import { createServerClient } from '@/lib/supabase-server';
-import { apiError, sanitizeId } from '@/lib/api-validators';
+import { NextRequest } from 'next/server';
+import { createPrivilegedServerClient, getAuthenticatedUser, getMarketplaceActor } from '@/lib/supabase-server';
+import { apiError, apiOk, idSchema } from '@/lib/api-validators';
+import type { CampusUserCardDTO } from '@/lib/types/api';
 
-function mapUser(row: Record<string, unknown>) {
-  return {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    collegeId: row.college_id,
-    department: row.department,
-    academicYear: row.academic_year,
-    isVerified: row.is_verified,
-    trustScore: row.trust_score,
+export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const params = await ctx.params;
+  const authUser = await getAuthenticatedUser(req);
+  if (!authUser) {
+    return apiError('Sign in is required to view campus members', 401, 'UNAUTHORIZED');
+  }
+
+  const idCheck = idSchema.safeParse(params.id);
+  if (!idCheck.success) {
+    return apiError('Invalid user ID', 400, 'VALIDATION_ERROR');
+  }
+
+  const actor = await getMarketplaceActor(req);
+  const institutionId = actor?.institutionId ?? 'tiet';
+
+  const admin = createPrivilegedServerClient();
+  const { data, error } = await admin
+    .from('users')
+    .select('id, institution_id, name, department, academic_year, is_verified, trust_score')
+    .eq('id', idCheck.data)
+    .eq('institution_id', institutionId)
+    .maybeSingle();
+
+  if (error) return apiError('Failed to fetch user', 500, 'INTERNAL_ERROR');
+  if (!data) return apiError('User not found', 404, 'NOT_FOUND');
+
+  const dto: CampusUserCardDTO = {
+    id: data.id as string,
+    institutionId: (data.institution_id as string) ?? 'tiet',
+    name: data.name as string,
+    department: data.department as string,
+    academicYear: Number(data.academic_year),
+    isVerified: Boolean(data.is_verified),
+    trustScore: Number(data.trust_score),
   };
-}
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  const supabase = createServerClient();
-  const safeId = sanitizeId(params.id);
-  const { data, error } = await supabase.from('users').select('*').eq('id', safeId).maybeSingle();
-  if (error) return apiError('Failed to fetch user', 500);
-  if (!data) return apiError('User not found', 404);
-  return NextResponse.json(mapUser(data as Record<string, unknown>));
+  return apiOk(dto);
 }

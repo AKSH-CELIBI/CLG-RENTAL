@@ -26,18 +26,41 @@ const EMPTY_DRAFT: RequestDraft = {
 };
 
 type Props = {
-  onSubmit: (draft: RequestDraft) => void;
+  onSubmit: (draft: RequestDraft) => Promise<void> | void;
   onClose: () => void;
 };
 
 export function RequestComposer({ onSubmit, onClose }: Props) {
   const [draft, setDraft] = useState<RequestDraft>(EMPTY_DRAFT);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  async function handleSubmit() {
+    const trimmed = draft.title.trim();
+    if (trimmed.length < 3) {
+      setError('Please enter a title of at least 3 characters.');
+      return;
+    }
+    if (!Number.isInteger(draft.durationDays) || draft.durationDays < 1 || draft.durationDays > 365) {
+      setError('Duration must be between 1 and 365 days.');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      await onSubmit({ ...draft, title: trimmed, description: draft.description.trim() });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not post request.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl">
       <div className="flex items-center justify-between">
         <p className="text-sm font-semibold text-[color:var(--text-main)]">New request</p>
-        <button onClick={onClose} className="text-slate-400">
+        <button onClick={onClose} className="text-slate-400" aria-label="Close composer">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -45,6 +68,7 @@ export function RequestComposer({ onSubmit, onClose }: Props) {
         <input
           placeholder="What do you need? e.g. DSLR for 3 days"
           value={draft.title}
+          maxLength={200}
           onChange={(e) => setDraft({ ...draft, title: e.target.value })}
           className="rounded-lg border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
         />
@@ -57,7 +81,17 @@ export function RequestComposer({ onSubmit, onClose }: Props) {
             <option key={c}>{c}</option>
           ))}
         </select>
-        <label className="text-sm font-medium text-slate-600">Duration in days<input type="number" min={1} max={365} value={draft.durationDays} onChange={(e) => setDraft({ ...draft, durationDays: Number(e.target.value) })} className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm" /></label>
+        <label className="text-sm font-medium text-slate-600">
+          Duration in days
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={draft.durationDays}
+            onChange={(e) => setDraft({ ...draft, durationDays: Math.max(1, Number(e.target.value) || 1) })}
+            className="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
+          />
+        </label>
         <select
           value={draft.urgency}
           onChange={(e) => setDraft({ ...draft, urgency: e.target.value as Urgency })}
@@ -70,6 +104,7 @@ export function RequestComposer({ onSubmit, onClose }: Props) {
         <textarea
           placeholder="Any details owners should know"
           value={draft.description}
+          maxLength={2000}
           onChange={(e) => setDraft({ ...draft, description: e.target.value })}
           className="rounded-lg border border-slate-200 px-3 py-2 text-sm sm:col-span-2"
           rows={2}
@@ -90,12 +125,14 @@ export function RequestComposer({ onSubmit, onClose }: Props) {
           />
         </div>
       </div>
+      {error && <p className="mt-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</p>}
       <button
-        onClick={() => draft.title.trim() && onSubmit(draft)}
-        className="mt-3 rounded-lg px-4 py-2 text-sm font-medium text-white"
+        disabled={submitting}
+        onClick={handleSubmit}
+        className="mt-3 rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-wait disabled:opacity-60"
         style={{ backgroundColor: 'var(--brand-accent)' }}
       >
-        Broadcast to campus
+        {submitting ? 'Broadcasting…' : 'Broadcast to campus'}
       </button>
     </div>
   );
